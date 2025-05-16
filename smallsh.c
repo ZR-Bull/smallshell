@@ -74,7 +74,7 @@ int main() {
 
 		// Handle comments
 		if (input[0] == '#') {
-			printf("Comment detected, ignoring input.\n");
+			//printf("Comment detected, ignoring input.\n"); // debugging line
 			free(input);
 			continue; // Skip the rest of the loop
 		}
@@ -98,22 +98,41 @@ int main() {
         }
         args[argCount] = NULL; // Null-terminate the array
 
-		// Exit the exit command if the first argument is "exit"
+		// Execute the exit command if the first argument is "exit"
 		if (strcmp(args[0], "exit") == 0) {
 			break;
         }
 
 		// Execute the cd command if the first argument is "cd"
-		if (strcmp(args[0], "cd") == 0) {
+		else if (strcmp(args[0], "cd") == 0) {
 			cd(args[1]);
         }
 
 		// Exit the exit command if the first argument is "exit"
-		if (strcmp(args[0], "status") == 0) {
+		else if (strcmp(args[0], "status") == 0) {
 			status();
-        }
-		
-		
+        } else {
+			pid_t fork_result = fork();
+
+			if (fork_result == 0) {
+				// I am the child process. ALL CHILD PROCESSES SHOULD IGNORE SIGINT
+				//printf("This is the child process\n");
+				fflush(stdout); // Flush the buffer, otherwise the buffer will be lost when execvp is called
+				struct sigaction child_sigint_sa = {0};
+				child_sigint_sa.sa_handler = SIG_IGN;
+				sigaction(SIGINT, &child_sigint_sa, NULL);
+				// execvp() takes two args. The first is the name of the UNIX command to run, the second is a list of the arguments to be used with the command. This list starts with the name of the command, and MUST be null terminated
+				execvp(args[0], args); // SIG_IGN is preserved, handlers are reset (If I understood the lecture correctly)
+				// If execvp returns, there was an error
+				perror(args[0]);
+				exit(1);
+			} else {
+				// I am the parent process
+				int exit_status;
+				waitpid(fork_result, &exit_status, 0);
+				//printf("This is the parent process\n");
+			}
+		}
 		
 		free(input);
 	}
